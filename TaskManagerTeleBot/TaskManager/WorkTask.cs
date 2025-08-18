@@ -28,7 +28,7 @@ namespace TaskManager
         private DateTime dateTime;
 
         public List<int> Comments { get; set; }  
-        public double Progress {  get; set; }
+        //public double Progress {  get; set; }
         public static int DifficultyFactor { get; set; }
         public int CalculatePenalty(int actualDays)
         {

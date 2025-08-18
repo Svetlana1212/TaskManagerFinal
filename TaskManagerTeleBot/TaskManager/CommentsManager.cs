@@ -79,6 +79,7 @@ namespace TaskManager
 
         public static bool CommentRead()
         {
+            
             if (!File.Exists(Path))
                 return false;
             string[] lines = File.ReadAllLines(Path);

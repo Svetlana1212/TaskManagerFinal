@@ -9,17 +9,29 @@ namespace TaskManagerUp
     internal class Program
     {
         #region Методы консоли
-       
+
         #endregion
         static async Task Main(string[] args)
         {
-            bool auth=false;
-            var newTaskManager = new WorkTaskManager();
-            CommentsManager commentsManager = new CommentsManager();
+            
+            //var newTaskManager = new WorkTaskManager();
+            //CommentsManager commentsManager = new CommentsManager();
             ConsoleManager consoleManager = new ConsoleManager();
             UserManager.LoadFromFile();
+            string readerFile = "8228046850:AAGTNyQR94T50vxF8t4R1kkiPVIqxu8_9e4";
+            try
+            {
+                var botService = new TelegramBot(readerFile);
+                await botService.StartAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Ошибка при чтении файла: " + ex.Message);
+                Console.WriteLine("Вы ввели не правильный токен, приложение будет перезапущено, " +
+                  "введите токен правильно");
+            }
+            /*
 
-            
             do
             {
                 Console.WriteLine(@"
@@ -58,21 +70,10 @@ namespace TaskManagerUp
                 {
                     auth = true;                    
                     Console.Clear();
-                    string readerFile = "8228046850:AAGTNyQR94T50vxF8t4R1kkiPVIqxu8_9e4";
-                    try
-                    {
-                        var botService = new TelegramBot(readerFile);
-                        await botService.StartAsync();
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine("Ошибка при чтении файла: " + ex.Message);
-                        Console.WriteLine("Вы ввели не правильный токен, приложение будет перезапущено, " +
-                          "введите токен правильно");
-                    }
                     Console.ForegroundColor = ConsoleColor.Yellow;
-                    Console.WriteLine($"Добро пожаловать, {CurrentUser.Name}!");
+                    Console.WriteLine($"Добро пожаловать,{CurrentUser.Name}!\n\n");
                     Console.ForegroundColor = ConsoleColor.White;
+
                     do {                 
                         
                         if (CurrentUser.Role != "admin")
@@ -320,8 +321,9 @@ namespace TaskManagerUp
 
             } while (auth == false);
            
+        }*/
+
         }
-           
     }
 }
 

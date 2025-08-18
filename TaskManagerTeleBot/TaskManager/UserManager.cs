@@ -18,9 +18,9 @@ namespace TaskManager
                 Console.WriteLine($"ID: {user.Id}, {user.Name} {user.Surname}, Email: {user.Email}, Role: {user.Role}");
             }
         }
-        public static User Auth(string loin,string password)
+        public static User Auth(string login,string password)
         {
-            User authUser = users.Find(item => item.Login == loin&&item.Password == password);            
+            User authUser = users.Find(item => item.Login == login&&item.Password == password);            
             return authUser;
         }
 

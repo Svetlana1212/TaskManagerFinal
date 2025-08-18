@@ -15,6 +15,7 @@ using Telegram.BotAPI.AvailableTypes;
 using InlineKeyboardButton = Telegram.Bot.Types.ReplyMarkups.InlineKeyboardButton;
 using Microsoft.Build.Utilities;
 using Task = System.Threading.Tasks.Task;
+using Microsoft.Build.Framework;
 
 
 namespace TaskManager
@@ -47,9 +48,13 @@ namespace TaskManager
         /// <summary>
         /// Ассоциативный массив для передачи данных о задаче
         /// </summary>
-        public static Dictionary<string, string> taskData = new Dictionary<string, string>();
-
+        //public static Dictionary<string, string> taskData = new Dictionary<string, string>();
         WorkTaskManager newTaskManager = new WorkTaskManager();
+        CommentsManager commentsManager = new CommentsManager();
+        public static string login;
+        public static string password;
+        public static User currentUser;
+
         #endregion
 
         #region Методы
@@ -59,7 +64,7 @@ namespace TaskManager
         /// <param name="chatId">Id пользователя.</param>
         /// <param name="text">Техт пользователя.</param>
         /// <param name="cancellationToken">Токен для отмены операции.</param>
-        private async Task SendTextMessageAsync(long chatId, string text, CancellationToken cancellationToken)
+        private async Task SendTextMessageAsync(long chatId, string text, string v, CancellationToken cancellationToken, Telegram.Bot.Types.ReplyMarkups.InlineKeyboardMarkup replyMarkup)
         {
             await _botClient.SendMessage(chatId: chatId, text: text, cancellationToken: cancellationToken);
         }
@@ -83,6 +88,7 @@ namespace TaskManager
         #endregion
 
         #region <IUpdateHandler>
+        
         public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
         {
             LogUpdate(update);
@@ -95,87 +101,86 @@ namespace TaskManager
                             if (update.Message is not Telegram.Bot.Types.Message message) return;
 
                             var chatId = message.Chat.Id;
-
                             var text = message.Text;
-
                             if (message.Type == MessageType.Text && !string.IsNullOrEmpty(text))
                             {
-                                if (text == BotChatCommands.Start)
+                                if ((text == BotChatCommands.Start)&&(currentUser==null))
                                 {
-                                    
-                                    await SendTextMessageAsync(chatId, $"🙌🏿 Добро пожаловать!{CurrentUser.Name}\n\n" +
-                                      "Я бот для работы с твоими задачами 😉\n" +
-                                      "Благодаря мне ты можешь:\n" +
-                                      " * Просматривать свои задачи\n" +
-                                      " * Комментировать свои задачи\n" +
-                                      " * Редактировать статус задач\n"
-                                      , cancellationToken);
                                     var keyboard = new Telegram.Bot.Types.ReplyMarkups.InlineKeyboardMarkup(new[]{
                                     new[]
                                         {
-                                            InlineKeyboardButton.WithCallbackData("Мои задачи", "taskList"),
-                                            InlineKeyboardButton.WithCallbackData("Свободные задачи", "freeTask")
+                                            InlineKeyboardButton.WithCallbackData("Авторизация", "auth_")
+
                                         },
                                     new[]
                                         {
-                                            InlineKeyboardButton.WithCallbackData("Показать информацию о задаче", "taskInfo"),
-                                            InlineKeyboardButton.WithCallbackData("Выйти", "aut")
+
+                                            InlineKeyboardButton.WithCallbackData("Регистрация", "registration_")
+                                        } });
+
+                                    await botClient.SendMessage(
+                                        chatId: chatId, 
+                                        text:$"🙌🏿 Добро пожаловать!\n\n" +
+                                      "Я бот для работы задачами нашей компании😉\n" +
+                                      "Благодаря мне ты можешь:\n " +
+                                      " * Брать в работу свободные задачи\n" +
+                                      " * Просматривать свои задачи\n" +
+                                      " * Комментировать свои задачи\n" +
+                                      " * Редактировать статус задач\n " +
+                                      "Вы сможете пользоваться функционалом после авторизации или регистрации",
+                                         replyMarkup: keyboard, 
+                                         cancellationToken: cancellationToken);                                          
+                                }                          
+                                else if (CommandManager.СurrentStatus == "auth")
+                                {
+                                    CommandManager.AuthAsync(botClient, update);
+                                    string authMessage;
+                                    if ((currentUser != null)&&(currentUser.Role!="admin"))
+                                    {
+                                        authMessage = $"Добро пожаловать, {currentUser.Name}";
+                                        var userKeyboard = new Telegram.Bot.Types.ReplyMarkups.InlineKeyboardMarkup(new[]{
+                                    new[]
+                                        {
+                                            InlineKeyboardButton.WithCallbackData("Мои задачи", "taskList_")
+
+                                        },
+                                    new[]
+                                        {
+
+                                            InlineKeyboardButton.WithCallbackData("Свободные задачи", "freeTask_")
+                                        },
+                                    new[]
+                                        {
+                                            InlineKeyboardButton.WithCallbackData("Показать информацию о задаче", "taskInfo_")
+
+                                        },
+                                    new[]
+                                        {
+
+                                            InlineKeyboardButton.WithCallbackData("Выйти", "aut_")
                                         }
                                     }
-                                    ); 
-                                    
+                                   );
+                                        await botClient.SendMessage(
+                                        chatId: chatId,
+                                        text: $"{authMessage}\n Вот список команд для моей работы:\n\n",
+                                        replyMarkup: userKeyboard,
+                                        cancellationToken: cancellationToken
+                                        );
+                                        return;
+                                    }
+                                    else
+                                    {
+                                        authMessage = "Пользователь не найден";
+                                    }
                                     await botClient.SendMessage(
-                                      chatId: chatId,
-                                      text: $"Вот список команд для моей работы:\n\n",
-                                      /*$"{BotChatCommands.Start} - это начало нашей работы 🐝\n" +
-                                      $"{BotChatCommands.All} - это вывод всех твоих задач 🦅\n" +
-                                      $"{BotChatCommands.Create} - это добавление новой задачи 🐙\n",*/
-                                      replyMarkup: keyboard,
-                                      cancellationToken: cancellationToken
-                                    );
-                                    return;
-                                }
-                                else if (text == BotChatCommands.All)
-                                {
-                                    /*int Id = Int32.Parse(chatId.ToString());*/
-                                    var user = UserManager.Search(2);
-
-                                    List<WorkTask> tasks = newTaskManager.ListCreate(user);
-                                    await CommandManager.TakeAllTasksCommand(botClient, chatId, cancellationToken, tasks);
-                                }
-
-                                else if (text == BotChatCommands.Create)
-                                {
-                                    create = true;
-                                    CommandManager.СurrentTaskCreateStatus = "Id";
-                                    CommandManager.RequestTaskDescriptionAsync(botClient, update);
+                                        chatId: chatId,
+                                        text: authMessage,
+                                        cancellationToken: cancellationToken
+                                        );
 
                                 }
-                                else if ((text == BotChatCommands.NewStatus) && (create == true))
-                                {
-                                    CommandManager.RequestTaskDescriptionAsync(botClient, update);
-                                    //CommandManager.CreateTaskAsync(botClient, update);
-                                    //int taskId = newTaskManager.UsersTasks.Count() + 1;
-                                    DateTime createDate = DateTime.Now;
-                                    int userId = 2;//Int32.Parse(chatId.ToString());
-
-                                    //newTaskManager.Add();
-                                    //
-                                }else if (text == BotChatCommands.StopCreate)
-                                {
-                                    create = false;
-                                }
-                                /*else
-                                {
-                                    await botClient.SendMessage(
-                                      chatId: chatId,
-                                      text: $"Вот список команд для моей работы:\n\n" +
-                                      $"{BotChatCommands.Start} - это начало мой работы 🐝\n" +
-                                      $"{BotChatCommands.All} - это вывод всех твоих задач 🦅\n" +
-                                      $"{BotChatCommands.Create} - это добавление новой задачи 🐙\n",
-                                      cancellationToken: cancellationToken
-                                    );
-                                }*/
+                                
                             }
                         }
                         return;
@@ -184,42 +189,69 @@ namespace TaskManager
                         {
                             var callbackQuery = update.CallbackQuery;
                             var user = callbackQuery.From;
-                            var chat = callbackQuery.Message.Chat;
-
-                            //int IdTask = Int32.Parse(callbackQuery.Data);
+                            var chat = callbackQuery.Message.Chat;                            
                             var tryBotton = callbackQuery.Data;
-                            var parse = tryBotton.Split('_');
-
-                            var IdTask = Int32.Parse(parse[0]);
-                            var action = parse[1];
-
+                            var parse = tryBotton.Split('_');                            
+                            var action = parse[0];
+                            Console.WriteLine(action);
+                            string listTitle;
                             switch (action)
                             {
-                                case "start":
-                                    Console.WriteLine("start");
+                                case "auth":                                    
+                                    CommandManager.AuthMessageAsync(botClient, update);                                    
+                                    break;
+                                case "registration":
+                                    break;
+                                case "taskList":
+                                    listTitle = "Мои задачи:";
+                                    List <WorkTask> tasks = newTaskManager.ListCreate(currentUser);                                    
+                                    await CommandManager.TakeAllTasksCommand(botClient, chat.Id, cancellationToken, tasks);
                                     break;
 
-                                case "stop":
-                                    Console.WriteLine("stop");
+                                case "freeTask":
+                                    listTitle = "Свободные задачи:";
+                                    var freeTasks = newTaskManager.FreeTaskList();                                    
+                                    await CommandManager.TakeAllTasksCommand(botClient, chat.Id, cancellationToken, freeTasks);
+                                    break;
+
+                                case "taskInfo":
+                                    listTitle = "Информация о задаче";
+                                    int IdTask = 1;
+                                    WorkTask userTask = newTaskManager.Search(IdTask);
+                                    Console.WriteLine(userTask.Name);
+                                    string taskInfo = $"ID: {userTask.Id}\n" +
+                                        $"Заголовок: {userTask.Name}\n" +
+                                        $"Описание: {userTask.Description} \n" +
+                                        $"Дедлайн: {userTask.Deadline}\n" +
+                                        $"Дата создания: {userTask.СreationDate}\n" +
+                                        $"Статус: {userTask.Status}\n" +
+                                        $"Приоритет: {userTask.Priority}\n";
+                                        taskInfo += $"\n Ответственные: \n";
+                                        foreach (User item in userTask.Responsible)
+                                        {
+                                            taskInfo += item.Name +" "+ item.Surname;
+                                        }
+                                        taskInfo += $"\n Комментарии: \n";
+
+                                        List<Comment> comments = commentsManager.SearchTaskComment(IdTask);
+                                        foreach (Comment comment in comments)
+                                        {
+                                            taskInfo += $"{comment.Author}\n       {comment.Description}\n";
+                                        }
+                                    await botClient.SendMessage(
+                                    chatId: chat.Id,
+                                    text: taskInfo,
+                                    cancellationToken: cancellationToken
+                                    );
                                     break;
 
                                 case "edit":
-                                    Console.WriteLine("edit");
-                                    WorkTask userTask = newTaskManager.Search(IdTask);
-                                    //newTaskManager.Update(userTask);
+                                    break;
+                                case "work":
                                     break;
 
-                                case "remove":
-                                    Console.WriteLine("remove");
-                                    //newTaskManager.Delete(IdTask);
-                                    break;
-                            }
-
-                            Console.WriteLine(IdTask);
-                            Console.WriteLine(action);
-
+                            }                       
                             await botClient.AnswerCallbackQuery(callbackQuery.Id);
-
                         }
                         return;
                 }
@@ -228,6 +260,16 @@ namespace TaskManager
             {
                 Console.WriteLine($"❌ Ошибка при обработке сообщения: {ex.Message}");
             }
+        }
+
+        private async Task SendTextMessageAsync(long chatId, string text, Telegram.Bot.Types.ReplyMarkups.InlineKeyboardMarkup replyMarkup, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
+        }
+
+        private async Task SendTextMessageAsync(long chatId, string v, CancellationToken cancellationToken)
+        {
+            throw new NotImplementedException();
         }
 
         public Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception, HandleErrorSource source, CancellationToken cancellationToken)

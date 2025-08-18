@@ -7,6 +7,10 @@ using TaskManager;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
+using Telegram.BotAPI.AvailableTypes;
+using Telegram.BotAPI.GettingUpdates;
+using InlineKeyboardButton = Telegram.Bot.Types.ReplyMarkups.InlineKeyboardButton;
+using Update = Telegram.Bot.Types.Update;
 
 
 namespace TaskManager;
@@ -16,7 +20,7 @@ public class CommandManager
     // Класс для представления задачи
     //private static readonly TaskManager _taskManager = new TaskManager();
 
-    public static string СurrentTaskCreateStatus;
+    public static string СurrentStatus;
     /// <summary>
     /// Метод для обработки команды /all
     /// </summary>
@@ -24,9 +28,7 @@ public class CommandManager
     /// <param name="chatId">Идентификатор чата.</param>
     /// <param name="cancellationToken">Прерывание запроса.</param>
     public static async Task TakeAllTasksCommand(ITelegramBotClient botClient, long chatId, CancellationToken cancellationToken, List <WorkTask> tasks)
-    {
-        //var tasks = _taskManager.GetAllTasks();
-
+    {     
         if (!tasks.Any())
         {
             await botClient.SendMessage(
@@ -38,7 +40,9 @@ public class CommandManager
         }
         foreach (var task in tasks)
         {
-            string message = $"ID: {task.Id}\nЗаголовок: {task.Name}\nОписание: {task.Description}";            
+            string message = $"ID: {task.Id}\nЗаголовок: {task.Name}\nОписание: {task.Description}";
+            string prefix = (task.Status == "Свободная") ? "work_" : "edit_";
+            string buttonText = (task.Status == "Свободная") ? "Взять в работу" : "Изменить статус";
             var keyboard = new Telegram.Bot.Types.ReplyMarkups.InlineKeyboardMarkup(new[]{
         new[]
         {
@@ -47,8 +51,10 @@ public class CommandManager
         },
         new [] 
         {
-            InlineKeyboardButton.WithCallbackData("✏️ Изменить статус", $"edit_{task.Id}"),
-            //InlineKeyboardButton.WithCallbackData("❌ Удалить", $"remove_{task.Id}")
+            
+            InlineKeyboardButton.WithCallbackData(buttonText, $"{prefix}{task.Id}")
+            
+            
         }
         });
             await botClient.SendMessage(
@@ -59,13 +65,14 @@ public class CommandManager
             );
         }
     }
+
     /// <summary>
     /// Обрабатывает команду /create, отправляет запрос пользователю.
     /// </summary>
     /// <param name="botClient">Идентификатор чата.</param>
     /// <param name="update"></param>
     /// <returns></returns>
-    public static async Task RequestTaskDescriptionAsync(ITelegramBotClient botClient, Update update)
+    public static async Task RequestTaskDescriptionAsync(ITelegramBotClient botClient, Telegram.Bot.Types.Update update)
     {
         var newChatId = update.Message.Chat.Id;
         var message = update.Message;
@@ -73,35 +80,44 @@ public class CommandManager
         bool createTask = true;
         if (createTask == true)
         {
-            if (СurrentTaskCreateStatus == "Id")
+            if (СurrentStatus == "Id")
             {
                 text = "Введите данные задачи. Введите Id задачи, затем команду /newstatus";
-                СurrentTaskCreateStatus = "name";
+                СurrentStatus = "name";
             }
-            else if (СurrentTaskCreateStatus == "name")
+            else if (СurrentStatus == "name")
             {
                 text = "Введите наименование задачи, затем команду /newstatus";
-                СurrentTaskCreateStatus = "description";
+                СurrentStatus = "description";
             }
-            else if (СurrentTaskCreateStatus == "description")
+            else if (СurrentStatus == "description")
             {
                 text = "Введите описание задачи, затем команду /newstatus";
-                СurrentTaskCreateStatus = "priority";
+                СurrentStatus = "priority";
             }
             else
             {
                 text = "Введите приоритет задачи, затем команду /stopcreate";
-                СurrentTaskCreateStatus = "Id";
+                СurrentStatus = string.Empty;
                 createTask = false;
 
             }
             await botClient.SendMessage(
                 chatId: newChatId,
                 text: text);
-        }
-    
-        
-        
+        }   
+                
+    }
+
+    public static async Task AuthMessageAsync(ITelegramBotClient botClient, Update update)
+    {
+        var newChatId = update.CallbackQuery.Message.Chat.Id;
+        var message = update.Message;
+        await botClient.SendMessage(
+        chatId: newChatId,
+        text: "Введите сообщение в формате логин:<текст>;пароль:<текст>"
+        );        
+        СurrentStatus = "auth";
     }
 
     /// <summary>
@@ -110,28 +126,25 @@ public class CommandManager
     /// <param name="botClient">Идентификатор чата.</param>
     /// <param name="update"></param>
     /// <returns></returns>
-    public static async Task CreateTaskAsync(ITelegramBotClient botClient, Update update)
+    public static async Task AuthAsync(ITelegramBotClient botClient, Update update)
     {
         var newChatId = update.Message.Chat.Id;
         var message = update.Message;
         try
         {
-            string taskTitle;
-            string taskDiscription;
-            string userText = message.Text.ToString();
-            string[] taskText = userText.Split(";");
-            string[] title = taskText[0].Split(":");
-            string[] description = taskText[1].Split(":");
-            if ((title[0] == "Заголовок") && (description[0] == " Описание"))
+            
+            string login;
+            string password;
+            string userText = message.Text.ToString();            
+            string[] textAuth = userText.Split(";");            
+            string[] userLogin = textAuth[0].Split(":");
+            string[] userPassword = textAuth[1].Split(":");            
+            if ((userLogin[0] == "логин") && (userPassword[0] == "пароль"))
             {
-                taskTitle = title[1];
-                taskDiscription = description[1];
-                Console.WriteLine(taskTitle);
-                Console.WriteLine(taskDiscription);
-                UpdateHandler.taskData.Add("title", taskTitle);
-                UpdateHandler.taskData.Add("description", taskDiscription);
-
-                /*TaskManager.CreateTask(taskTitle,taskDiscription);*/
+                login = userLogin[1].Trim();
+                password = userPassword[1].Trim();
+                var currentUser = UpdateHandler.currentUser;
+                currentUser=UserManager.Auth(login, password);                
             }
             else
             {

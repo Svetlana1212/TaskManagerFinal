@@ -24,8 +24,12 @@ namespace TaskManager
             {
                 Tasks = new List<WorkTask>();
             }
-        }          
-        
+        }
+        public static int Count = Tasks.Count();
+        public int GetCount()
+        {
+            return Tasks.Count();
+        }
         public static void DeadlineСheck(WorkTask task)
         {
             int result = DateTime.Compare(DateTime.Now, task.Deadline);
@@ -57,6 +61,21 @@ namespace TaskManager
                     
                 }
             }            
+            return myTasks;
+        }
+
+        public List<WorkTask> FreeTaskList()
+        {
+            List<WorkTask> myTasks = new List<WorkTask>();
+            foreach (WorkTask task in Tasks)
+            {
+                DeadlineСheck(task);
+                if (task.Status == "Свободная")
+                {
+                    myTasks.Add(task);
+                }
+                
+            }
             return myTasks;
         }
 
@@ -274,9 +293,9 @@ namespace TaskManager
 
         public static bool Read()
         {
+           
             if (!File.Exists(Path)) 
-            {
-               
+            {               
                 return false;
             }         
             string[] lines = File.ReadAllLines(Path);            
@@ -292,7 +311,7 @@ namespace TaskManager
                         dictionary.Add(item[0], item[1]);
                     }
                     WorkTask task = new WorkTask(Int32.Parse(dictionary["id"]), dictionary["name"], dictionary["description"], DateTime.Parse(dictionary["deadline"]));
-                    
+                   
                     task.СreationDate = DateTime.Parse(dictionary["creationDate"]);
                     task.Status = dictionary["status"];
                     task.Priority = dictionary["priority"];
